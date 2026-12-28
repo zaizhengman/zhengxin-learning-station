@@ -19,8 +19,33 @@ const db = openDb(DATA_DIR);
 const catalog = buildCatalog(COURSE_DIR);
 const allBooks = catalog.chapters.flatMap((c) => c.books.map((b) => ({ ...b, chapter: c.num, chapterTitle: c.title })));
 const bookByKey = new Map(allBooks.map((b) => [b.key, b]));
+const bookById = new Map(allBooks.map((b) => [b.id, b]));
+const bookByCode = new Map(allBooks.filter((b) => /^\d/.test(String(b.code))).map((b) => [String(b.code), b]));
 const chapterByNum = new Map(catalog.chapters.map((c) => [c.num, c]));
 const PUBLIC_KEYS = new Set(allBooks.map((b) => b.key));
+
+// 旧版把完整路径当 book_key（含版本号）。升级为 data.js 的永久 key；只迁移一次，旧记录不丢。
+try {
+  for (const r of db.prepare('SELECT user_id, path, book_key FROM progress').all()) {
+    if (!bookById.has(r.book_key)) {
+      const b = bookByKey.get(r.path);
+      if (b) db.prepare('UPDATE progress SET book_key = ? WHERE user_id = ? AND path = ?').run(b.id, r.user_id, r.path);
+    }
+  }
+} catch { /* ignore migration errors */ }
+
+function enrichResult(result) {
+  if (!result || typeof result !== 'object') return result;
+  const pick = (code) => {
+    const b = bookByCode.get(String(code || ''));
+    return b ? { code: b.code, title: b.title, chapter: b.chapter, url: b.url } : null;
+  };
+  return {
+    ...result,
+    firstBook: pick(result.firstBookCode),
+    mainFirstBook: pick(result.mainFirstBookCode),
+  };
+}
 
 const FOLLOW_VALUES = new Set(FOLLOW_STATUSES.map((s) => s.value));
 const PROFILE_FIELDS = ['identity', 'education', 'major', 'experience', 'goal', 'daily_time'];
@@ -46,7 +71,8 @@ function parseCookies(req) {
   return out;
 }
 function setSessionCookie(res, token, maxAge = SESSION_DAYS * 86400) {
-  res.setHeader('Set-Cookie', `zx_session=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}`);
+  const secure = process.env.NODE_ENV === 'production' || process.env.ZX_COOKIE_SECURE === '1';
+  res.setHeader('Set-Cookie', `zx_session=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure ? '; Secure' : ''}`);
 }
 function clearSessionCookie(res) { setSessionCookie(res, '', 0); }
 
@@ -59,7 +85,11 @@ function sessionUser(req, res) {
     db.prepare('DELETE FROM sessions WHERE token = ?').run(token);
     return null;
   }
-  try { db.prepare('UPDATE users SET last_seen_at = ? WHERE id = ?').run(nowIso(), row.id); } catch { /* ignore */ }
+  // 高频请求不反复写 last_seen_at：最多 5 分钟更新一次，降低 SQLite 写锁压力。
+  const lastSeen = Date.parse(row.last_seen_at || '');
+  if (!lastSeen || Date.now() - lastSeen > 5 * 60 * 1000) {
+    try { db.prepare('UPDATE users SET last_seen_at = ? WHERE id = ?').run(nowIso(), row.id); } catch { /* ignore */ }
+  }
   return row;
 }
 function publicUser(row) {
@@ -82,10 +112,11 @@ function getProfile(userId) {
 function getLatestAssessment(userId) {
   const row = db.prepare('SELECT id, answers, score, total, level, level_label, start_chapter, suggested_class, result_json, created_at FROM assessments WHERE user_id = ? ORDER BY id DESC LIMIT 1').get(userId);
   if (!row) return null;
+  const result = enrichResult(parseJson(row.result_json, null));
   return {
     id: row.id, score: row.score, total: row.total, level: row.level, levelLabel: row.level_label,
     startChapter: row.start_chapter, suggestedClass: row.suggested_class,
-    createdAt: row.created_at, result: parseJson(row.result_json, null),
+    createdAt: row.created_at, result,
   };
 }
 function getCheckinStats(userId) {
@@ -94,7 +125,7 @@ function getCheckinStats(userId) {
   return { days, todayChecked: !!today };
 }
 function getLearnStats(userId) {
-  const visited = db.prepare('SELECT COUNT(*) AS c FROM progress WHERE user_id = ? AND book_key IS NOT NULL').get(userId).c;
+  const visited = db.prepare('SELECT COUNT(DISTINCT book_key) AS c FROM progress WHERE user_id = ? AND book_key IS NOT NULL').get(userId).c;
   const rows = db.prepare('SELECT path, title, chapter, book_key, first_seen, last_seen FROM progress WHERE user_id = ? ORDER BY last_seen DESC').all(userId);
   return { visitedBooks: visited, totalBooks: catalog.bookCount, progressRows: rows, ...getCheckinStats(userId) };
 }
@@ -154,11 +185,18 @@ function requireAdmin(req, res) {
 
 function adminUserRows() {
   const users = db.prepare(`SELECT u.*, p.identity, p.education, p.major, p.experience, p.goal, p.daily_time FROM users u LEFT JOIN profiles p ON p.user_id = u.id WHERE u.role = 'user' ORDER BY u.id DESC`).all();
+  // 列表用分组查询，避免按用户逐条查询（N+1）。
+  const latestByUser = new Map();
+  for (const a of db.prepare('SELECT id, user_id, score, total, level, level_label, start_chapter, suggested_class, result_json, created_at FROM assessments ORDER BY id ASC').all()) {
+    latestByUser.set(a.user_id, a);
+  }
+  const visitedByUser = new Map(db.prepare('SELECT user_id, COUNT(DISTINCT book_key) AS c FROM progress WHERE book_key IS NOT NULL GROUP BY user_id').all().map((r) => [r.user_id, r.c]));
+  const checkinsByUser = new Map(db.prepare('SELECT user_id, COUNT(*) AS c FROM checkins GROUP BY user_id').all().map((r) => [r.user_id, r.c]));
   return users.map((u) => {
-    const latest = getLatestAssessment(u.id);
-    const visited = db.prepare('SELECT COUNT(*) AS c FROM progress WHERE user_id = ? AND book_key IS NOT NULL').get(u.id).c;
-    const checkins = db.prepare('SELECT COUNT(*) AS c FROM checkins WHERE user_id = ?').get(u.id).c;
-    const progressChapter = latest ? latest.startChapter : null;
+    const a = latestByUser.get(u.id);
+    const latest = a ? { ...a, levelLabel: a.level_label, startChapter: a.start_chapter, suggestedClass: a.suggested_class, createdAt: a.created_at, result: enrichResult(parseJson(a.result_json, null)) } : null;
+    const visited = visitedByUser.get(u.id) || 0;
+    const checkins = checkinsByUser.get(u.id) || 0;
     return {
       id: u.id, name: u.name, phone: u.identifier, source: u.source,
       created_at: u.created_at, last_login_at: u.last_login_at, last_seen_at: u.last_seen_at,
@@ -176,14 +214,16 @@ function adminUserRows() {
 function adminOverview() {
   const users = adminUserRows();
   const today = localDay();
-  const counts = { total: users.length, assessed: 0, todayNew: 0, activeLearners: 0, checkinToday: 0, byFollow: {} };
+  const counts = { total: users.length, assessed: 0, todayNew: 0, activeLearners: 0, active7d: 0, checkinToday: 0, byFollow: {} };
   for (const s of FOLLOW_STATUSES) counts.byFollow[s.value] = 0;
   const todayRows = db.prepare('SELECT user_id FROM checkins WHERE day = ?').all(today);
   const todaySet = new Set(todayRows.map((r) => r.user_id));
+  const sevenDaysAgo = Date.now() - 7 * 86400000;
   for (const u of users) {
     if (u.assessment) counts.assessed++;
     if (localDay(new Date(u.created_at)) === today) counts.todayNew++;
     if (u.visitedBooks > 0) counts.activeLearners++;
+    if (u.last_seen_at && Date.parse(u.last_seen_at) >= sevenDaysAgo) counts.active7d++;
     if (todaySet.has(u.id)) counts.checkinToday++;
     counts.byFollow[u.follow_status] = (counts.byFollow[u.follow_status] || 0) + 1;
   }
@@ -216,15 +256,15 @@ function buildLearnOverview(user) {
   const assessment = getLatestAssessment(user.id);
   const suggestedStart = assessment ? assessment.startChapter : null;
   const chapters = catalog.chapters.map((c) => {
-    const seenCount = c.books.filter((b) => seen.has(b.key)).length;
+    const seenCount = c.books.filter((b) => seen.has(b.id)).length;
     return {
       num: c.num, name: c.name, title: c.title, sub: c.sub,
       hubUrl: c.hubUrl, hubVisited: rows.some((r) => r.path === c.hubKey),
       total: c.total, visited: seenCount, percent: c.total ? Math.round((seenCount / c.total) * 100) : 0,
-      books: c.books.map((b) => ({ code: b.code, title: b.title, url: b.url, key: b.key, visited: seen.has(b.key), last_seen: seen.get(b.key)?.last_seen || null })),
+      books: c.books.map((b) => ({ id: b.id, code: b.code, title: b.title, pages: b.pages || null, url: b.url, key: b.key, visited: seen.has(b.id), last_seen: seen.get(b.id)?.last_seen || null })),
     };
   });
-  const recent = rows.slice(0, 10).map((r) => ({ path: r.path, title: r.title || bookByKey.get(r.book_key)?.title || '', url: encodePath(r.path), chapter: r.chapter, last_seen: r.last_seen, isBook: !!r.book_key }));
+  const recent = rows.slice(0, 10).map((r) => ({ path: r.path, title: r.title || bookById.get(r.book_key)?.title || '', url: encodePath(r.path), chapter: r.chapter, last_seen: r.last_seen, isBook: !!r.book_key }));
   return { chapters, stats: { visitedBooks: seen.size, totalBooks: catalog.bookCount, ...getCheckinStats(user.id) }, recent, suggestedStart, assessment: assessment ? { score: assessment.score, total: assessment.total, levelLabel: assessment.levelLabel, startChapter: assessment.startChapter, suggestedClass: assessment.suggestedClass } : null };
 }
 function encodePath(p) { return p.split('/').map((x) => encodeURIComponent(x)).join('/'); }
@@ -269,8 +309,14 @@ function servePage(res, pathname) {
 
 async function handleApi(req, res, url) {
   const p = url.pathname; const method = req.method;
+  // 状态变更请求：浏览器带 Origin 时必须同源（防简单跨站提交）；无 Origin 的本地脚本/测试放行。
+  if (method !== 'GET' && method !== 'HEAD' && req.headers.origin) {
+    let same = false;
+    try { same = new URL(req.headers.origin).host === req.headers.host; } catch { /* invalid origin */ }
+    if (!same) return sendError(res, 403, '跨站请求被拒绝');
+  }
   if (p === '/api/health' && method === 'GET') {
-    return sendJson(res, 200, { ok: true, service: 'zhengxin-learning-station', version: 'local-v1', books: catalog.bookCount, chapters: catalog.chapters.length, time: nowIso() });
+    return sendJson(res, 200, { ok: true, service: 'zhengxin-learning-station', version: 'local-v1', books: catalog.bookCount, bookPages: catalog.bookPages, chapters: catalog.chapters.length, time: nowIso() });
   }
   // Session
   if (p === '/api/session' && method === 'GET') {
@@ -325,14 +371,18 @@ async function handleApi(req, res, url) {
     return sendJson(res, 200, { ok: true, profile: getProfile(user.id) });
   }
   if (p === '/api/assessment/questions' && method === 'GET') {
-    const user = requireUser(req, res); if (!user) return;
     return sendJson(res, 200, { questions: publicQuestions() });
+  }
+  if (p === '/api/assessment/preview' && method === 'POST') {
+    const body = await readBody(req);
+    const result = enrichResult(gradeAssessment(body.answers || [], {}));
+    return sendJson(res, 200, { result, saved: false });
   }
   if (p === '/api/assessment/submit' && method === 'POST') {
     const user = requireUser(req, res); if (!user) return;
     const body = await readBody(req);
     const profile = getProfile(user.id) || {};
-    const result = gradeAssessment(body.answers || [], profile);
+    const result = enrichResult(gradeAssessment(body.answers || [], profile));
     const info = db.prepare(`INSERT INTO assessments (user_id, answers, score, total, level, level_label, start_chapter, suggested_class, result_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
       .run(user.id, JSON.stringify(body.answers || []), result.score, result.total, result.level, result.levelLabel, result.startChapter, result.suggestedClass, JSON.stringify(result), nowIso());
     return sendJson(res, 201, { id: Number(info.lastInsertRowid), ...result });
@@ -361,7 +411,7 @@ async function handleApi(req, res, url) {
     const ts = nowIso();
     db.prepare(`INSERT INTO progress (user_id, path, title, chapter, book_key, first_seen, last_seen) VALUES (?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(user_id, path) DO UPDATE SET title=excluded.title, chapter=excluded.chapter, book_key=excluded.book_key, last_seen=excluded.last_seen`)
-      .run(user.id, pathname, title, chapter, book ? book.key : null, ts, ts);
+      .run(user.id, pathname, title, chapter, book ? book.id : null, ts, ts);
     return sendJson(res, 200, { ok: true });
   }
   if (p === '/api/learn/overview' && method === 'GET') {

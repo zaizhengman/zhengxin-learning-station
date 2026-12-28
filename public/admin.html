@@ -45,11 +45,12 @@
     const c = model.counts;
     ZX.$('#adminSub').textContent = '本地 V1 · ' + model.today + ' · 管理员 ' + (window.__session.user.name || 'admin');
     area.innerHTML =
-      '<div class="stat-strip" style="grid-template-columns:repeat(6,1fr)">' +
+      '<div class="stat-strip" style="grid-template-columns:repeat(7,1fr)">' +
         '<div class="stat-box"><b>' + c.total + '</b><span>注册用户</span></div>' +
         '<div class="stat-box"><b>' + c.assessed + '</b><span>完成测评</span></div>' +
         '<div class="stat-box"><b>' + c.todayNew + '</b><span>今日新增</span></div>' +
-        '<div class="stat-box"><b>' + c.activeLearners + '</b><span>看过课件</span></div>' +
+        '<div class="stat-box"><b>' + c.activeLearners + '</b><span>累计打开过课件</span></div>' +
+        '<div class="stat-box"><b>' + c.active7d + '</b><span>7 日活跃</span></div>' +
         '<div class="stat-box"><b>' + c.checkinToday + '</b><span>今日打卡</span></div>' +
         '<div class="stat-box"><b>' + (c.byFollow.in_group || 0) + '</b><span>已进群</span></div>' +
       '</div>' +

@@ -36,6 +36,20 @@ for (const p of ['/login', '/register', '/onboarding', '/assessment', '/result',
   const x = await call('GET', p); ok(x.res.status === 200 && x.text.includes('<html'), '页面可访问 ' + p);
 }
 
+// 访客：不登录也能看题、测评；结果不落库
+r = await call('GET', '/api/assessment/questions');
+ok(r.res.status === 200 && r.data.questions.length === 10, '访客可获取 10 道测评题');
+const correctAnswers = [1, 1, 0, 1, 1, 1, 1, 0, 3, 0];
+r = await call('POST', '/api/assessment/preview', { answers: correctAnswers });
+ok(r.res.status === 200 && r.data.result.score === 10 && r.data.result.firstBook.code === '4.1', '访客预览：满分首册 4.1 数据解析');
+ok(r.data.result.suggestedPath[0].num === 4 && r.data.result.reviewChapters[0].num === 3, '9–10 分主线第一项第 4 关，第 3 关单列可选复习');
+ok(decodeURIComponent(r.data.result.firstBook.url).includes('4.1-数据解析'), '首册链接指向 4.1 实际页面');
+r = await call('POST', '/api/assessment/preview', { answers: [0, 1, 0, 1, 1, 1, 1, 0, 3, 0] });
+ok(r.res.status === 200 && r.data.result.safetyOverride === true && r.data.result.firstBook.code === '0.2', '安全题答错：首册改为 0.2 安全规范与防护');
+ok(r.data.result.startChapter === 4 && r.data.result.mainFirstBookCode === '4.1' && r.data.result.suggestedPath[0].num === 4, '安全题答错：主线档位仍保留第 4 关');
+r = await call('POST', '/api/assessment/submit', { answers: correctAnswers });
+ok(r.res.status === 401, '未登录提交不写库（401）');
+
 r = await call('POST', '/api/auth/register', { name, phone, password: 'test123456', source: 'smoke' });
 ok(r.res.status === 201, '注册 201', r.text.slice(0, 200));
 const userCookie = cookieFrom(r.res);
@@ -61,6 +75,7 @@ r = await call('POST', '/api/assessment/submit', { answers: [1, 1, 0, 1, 1, 1, 1
 ok(r.res.status === 201 && r.data.score === 10 && r.data.total === 10, '满分答案得 10/10', JSON.stringify(r.data && r.data.score));
 ok(r.data.startChapter === 4 && r.data.level === 4, '满分推荐起点第 4 关', JSON.stringify({start: r.data.startChapter, level: r.data.level}));
 ok(r.data.review.length === 10 && r.data.review.every((q) => q.correct), '逐题解析 10 条');
+ok(r.data.firstBookCode === '4.1' && r.data.firstBook.code === '4.1' && r.data.suggestedPath[0].num === 4, '保存后的结果首册/路线一致（4.1）');
 r = await call('GET', '/api/session', undefined, userCookie);
 ok(r.data.assessment && r.data.assessment.score === 10 && r.data.profile.identity === '在职人员', '会话带出最新测评');
 
@@ -76,6 +91,7 @@ r = await call('GET', '/api/learn/overview', undefined, userCookie);
 ok(r.res.status === 200 && r.data.stats.visitedBooks === 1 && r.data.chapters.find((c) => c.num === 0).visited === 1, '学习中心显示 1 册已看');
 ok(r.data.chapters.length === 7 && r.data.chapters.reduce((n, c) => n + c.total, 0) === 51, '课程目录 7 关 / 51 册');
 ok(r.data.suggestedStart === 4, '学习中心带出建议起点');
+ok(r.data.chapters[0].books.find((b) => b.code === '0.4').visited === true, '进度按稳定册 ID 命中 0.4');
 
 const courseUrl = encodeURI('/course/第0关/第0关0.4-电学基础原理-网页版（V6.1.032）.html');
 r = await call('GET', courseUrl, undefined, userCookie);

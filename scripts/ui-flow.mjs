@@ -1,4 +1,4 @@
-// 真实浏览器表单流程测试：注册 → 学习情况 → 10 题测评 → 结果页。
+// 真实浏览器表单流程测试：注册 → 10 题测评 → 结果页 → 可选学习情况。
 // 用法：node scripts/ui-flow.mjs
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -23,14 +23,11 @@ try {
   await send('Page.enable'); await send('Runtime.enable'); await send('Network.enable');
   await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1100, deviceScaleFactor: 1, mobile: false });
   await send('Page.navigate', { url: BASE + '/register' });
-  await waitFor("document.readyState === 'complete' && document.querySelector('#registerForm')");
+  await waitFor("document.readyState === 'complete' && window.ZX && document.documentElement.dataset.ready === '1' && document.querySelector('#registerForm')");
   const phone = '137' + String(Date.now()).slice(-8);
   await ev(`(()=>{ const set=(id,v)=>{const el=document.querySelector(id); el.value=v; el.dispatchEvent(new Event('input',{bubbles:true}));}; set('#name','浏览器流程测试'); set('#phone','${phone}'); set('#password','e2e123456'); set('#password2','e2e123456'); set('#source','ui-flow'); document.querySelector('#registerForm').requestSubmit(); return true; })()`);
-  await waitFor("location.pathname === '/onboarding' && document.querySelector('#profileForm')");
-  ok(true, '注册表单提交后进入 /onboarding');
-  await ev(`(()=>{ for (const [k,v] of [['identity','转行中'],['education','大专'],['major','工科相关'],['experience','做过实验/课程设计'],['goal','就业准备'],['daily_time','1–2 小时']]) { const el=document.querySelector('input[name="'+k+'"][value="'+v+'"]'); if (el) el.checked = true; } document.querySelector('#profileForm').requestSubmit(); return true; })()`);
   await waitFor("location.pathname === '/assessment' && document.querySelectorAll('.option-item').length > 0");
-  ok(true, '学习情况提交后进入 /assessment 并显示第 1 题');
+  ok(true, '注册后直接进入 /assessment 并显示第 1 题（无需先填画像）');
   for (let i = 1; i <= 10; i++) {
     await waitFor("document.querySelectorAll('.option-item').length > 0");
     await ev("document.querySelectorAll('.option-item')[0].click()");
@@ -40,8 +37,14 @@ try {
   }
   await waitFor("location.pathname === '/result' && document.querySelector('.result-hero')");
   const title = await ev("document.querySelector('.result-hero h1').textContent");
-  ok(/建议从第 \d 关开始/.test(title), '10 题提交后进入 /result 并显示推荐起点：' + title);
+  ok(/先补安全：0\.2 安全规范与防护|建议先学：/.test(title), '10 题提交后进入 /result 并显示首册：' + title);
   ok((await ev("document.querySelectorAll('.review-item').length")) === 10, '结果页显示 10 条逐题解析');
+  // 可选画像：从结果页点“补充 20 秒”，补充后回结果页，不强制。
+  await send('Page.navigate', { url: BASE + '/onboarding?next=/result' });
+  await waitFor("location.pathname === '/onboarding' && window.ZX && document.documentElement.dataset.ready === '1' && document.querySelector('#profileForm')");
+  await ev(`(()=>{ for (const [k,v] of [['identity','转行中'],['education','大专'],['major','工科相关'],['experience','做过实验/课程设计'],['goal','就业准备'],['daily_time','1–2 小时']]) { const el=document.querySelector('input[name="'+k+'"][value="'+v+'"]'); if (el) el.checked = true; } document.querySelector('#profileForm').requestSubmit(); return true; })()`);
+  await waitFor("location.pathname === '/result' && document.querySelector('.result-hero')");
+  ok(true, '可选学习情况：从结果页补充后仍能回到结果页');
   ok(errs.length === 0, '浏览器 JS 无异常' + (errs.length ? ' → ' + errs.join(' | ') : ''));
   console.log('\n浏览器流程测试通过：' + passed + ' 项');
   if (errs.length) process.exitCode = 1;

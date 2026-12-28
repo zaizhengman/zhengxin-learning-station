@@ -31,7 +31,7 @@
         (u.role === 'admin' ? '<div class="mt-12"><a class="btn ghost sm" href="/admin">进入管理后台 →</a></div>' : '') +
       '</div>' +
       '<div class="result-section"><h2 style="font-size:20px">学习概况</h2>' +
-        row('已看过的课件', (st.visitedBooks || 0) + ' / ' + (st.totalBooks || 51) + ' 册') + row('累计打卡', (st.checkinDays || 0) + ' 天') + row('今日打卡', st.todayChecked ? '已打卡' : '未打卡') + row('最近登录', ZX.fmtTime(u.last_login_at)) +
+        row('已打开的课件', (st.visitedBooks || 0) + ' / ' + (st.totalBooks || 51) + ' 册') + row('累计打卡', (st.checkinDays || 0) + ' 天') + row('今日打卡', st.todayChecked ? '已打卡' : '未打卡') + row('最近登录', ZX.fmtTime(u.last_login_at)) +
         '<div class="mt-12"><a class="btn ghost sm" href="/learn">打开学习中心 →</a></div>' +
       '</div>' +
     '</div>' +

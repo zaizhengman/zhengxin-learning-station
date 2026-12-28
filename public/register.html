@@ -43,7 +43,9 @@
 <script src="/app.js"></script>
 <script>
 (function () {
-  ZX.ready.then(function (s) { if (s.user) location.href = '/learn'; });
+  const nextQuery = ZX.query('next');
+  const safeNext = nextQuery.startsWith('/') && !nextQuery.startsWith('//') ? nextQuery : '/assessment';
+  ZX.ready.then(function (s) { if (s.user) location.href = safeNext; });
   const sourceInput = ZX.$('#source');
   const src = ZX.query('src'); if (src) sourceInput.value = src;
   const err = ZX.$('#err');
@@ -61,7 +63,7 @@
     const btn = ZX.$('#submitBtn'); btn.disabled = true; btn.textContent = '创建中…';
     try {
       await ZX.api('/api/auth/register', { method: 'POST', body: { name, phone, password, source } });
-      location.href = '/onboarding';
+      location.href = safeNext;
     } catch (e) { show(e.message); btn.disabled = false; btn.textContent = '注册，下一步做测评 →'; }
   });
   function show(msg) { err.textContent = msg; err.classList.remove('hidden'); }

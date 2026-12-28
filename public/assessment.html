@@ -26,12 +26,17 @@
   const area = ZX.$('#assessArea');
 
   ZX.ready.then(async function (s) {
-    if (!ZX.requireLogin(s)) return;
-    profile = s.profile;
-    if (!profile || !profile.identity) { location.href = '/onboarding'; return; }
-    if (s.assessment) ZX.$('#resultShortcut').classList.remove('hidden');
-    ZX.$('#profileLine').style.display = 'block';
-    ZX.$('#profileLine').textContent = '你的情况：' + [profile.identity, profile.education, profile.major, profile.experience].filter(Boolean).join(' · ');
+    profile = s.profile || null;
+    if (s.user && s.assessment) ZX.$('#resultShortcut').classList.remove('hidden');
+    const line = ZX.$('#profileLine');
+    line.style.display = 'block';
+    if (!s.user) {
+      line.innerHTML = '不需要先注册。测完就能看结果；想保存记录，再创建账号。';
+    } else if (!profile || !profile.identity) {
+      line.innerHTML = '还没补充学习情况（可选，不影响先测）→ <a href="/onboarding?next=/assessment">补充 20 秒</a>';
+    } else {
+      line.textContent = '你的情况：' + [profile.identity, profile.education, profile.major, profile.experience].filter(Boolean).join(' · ');
+    }
     try {
       const data = await ZX.api('/api/assessment/questions');
       questions = data.questions || [];
@@ -78,8 +83,15 @@
     if (unanswered && !confirm('还有 ' + unanswered + ' 题没有作答，确定提交吗？')) return;
     const btn = ZX.$('#nextBtn'); if (btn) { btn.disabled = true; btn.textContent = '正在计算…'; }
     try {
-      await ZX.api('/api/assessment/submit', { method: 'POST', body: { answers: answers.map(function (a) { return a === null || a === undefined ? -1 : a; }) } });
-      location.href = '/result';
+      const payload = { answers: answers.map(function (a) { return a === null || a === undefined ? -1 : a; }) };
+      if (window.__session && window.__session.user) {
+        await ZX.api('/api/assessment/submit', { method: 'POST', body: payload });
+        location.href = '/result';
+      } else {
+        const preview = await ZX.api('/api/assessment/preview', { method: 'POST', body: payload });
+        sessionStorage.setItem('zx_guest_assessment', JSON.stringify({ answers: payload.answers, result: preview.result, createdAt: new Date().toISOString() }));
+        location.href = '/result?guest=1';
+      }
     } catch (e) {
       ZX.toast('提交失败：' + e.message, true);
       if (btn) { btn.disabled = false; btn.textContent = '提交测评 →'; }

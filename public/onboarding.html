@@ -13,7 +13,7 @@
   <a class="back-link" href="/learn">← 稍后再说，先去学习中心</a>
   <div class="form-card">
     <h2>先认识你，再安排起点</h2>
-    <p class="sub">这几项只用来给你推荐更合适的学习路线；填完就可以做 1 分钟测评。</p>
+    <p class="sub">这几项只用来给你推荐更合适的学习路线；<b>不填也可以先测、先看课</b>，想补充再来填。</p>
     <div id="err" class="form-error hidden"></div>
     <form id="profileForm">
       <div class="field">
@@ -99,7 +99,9 @@
     const btn = ZX.$('#saveBtn'); btn.disabled = true; btn.textContent = '保存中…';
     try {
       await ZX.api('/api/profile', { method: 'POST', body: data });
-      location.href = ZX.query('edit') === '1' ? '/me' : '/assessment';
+      const nextQuery = ZX.query('next');
+      const safeNext = nextQuery.startsWith('/') && !nextQuery.startsWith('//') ? nextQuery : '';
+      location.href = safeNext || (ZX.query('edit') === '1' ? '/me' : '/learn');
     } catch (e) { show(e.message); btn.disabled = false; btn.textContent = '保存，去测评 →'; }
   });
 })();

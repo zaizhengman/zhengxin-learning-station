@@ -17,16 +17,47 @@
 <script>
 (function () {
   const area = ZX.$('#resultArea');
-  ZX.ready.then(function (s) {
-    if (!ZX.requireLogin(s)) return;
-    if (!s.profile || !s.profile.identity) { location.href = '/onboarding'; return; }
-    if (!s.assessment || !s.assessment.result) { location.href = '/assessment'; return; }
-    render(s.assessment);
+  function pending() {
+    try { return JSON.parse(sessionStorage.getItem('zx_guest_assessment') || 'null'); } catch { return null; }
+  }
+  ZX.ready.then(async function (s) {
+    if (s.user) {
+      // 注册/登录回来后：把当前标签页里的游客结果保存进账号（服务端重新评分）。
+      if (ZX.query('save') === '1') {
+        const p = pending();
+        if (p && Array.isArray(p.answers)) {
+          try {
+            await ZX.api('/api/assessment/submit', { method: 'POST', body: { answers: p.answers } });
+            sessionStorage.removeItem('zx_guest_assessment');
+            location.replace('/result');
+            return;
+          } catch (e) { ZX.toast('保存失败：' + e.message, true); }
+        }
+      }
+      if (!s.assessment || !s.assessment.result) { location.href = '/assessment'; return; }
+      render(s.assessment, false);
+      return;
+    }
+    const p = pending();
+    if (!p || !p.result) { location.href = '/assessment'; return; }
+    render({ result: p.result, createdAt: p.createdAt, saved: false }, true);
   });
-  function render(a) {
+  function render(a, isGuest) {
     const r = a.result;
     const start = r.startChapter;
     const path = r.suggestedPath || [];
+    const reviewChapters = r.reviewChapters || [];
+    const first = r.firstBook || null;
+    const firstUrl = first ? first.url : ('/learn#chapter-' + start);
+    const firstTitle = first ? (first.code + ' ' + first.title) : ('第 ' + start + ' 关');
+    const heading = first ? (r.safetyOverride ? '先补安全：' + firstTitle : '建议先学：' + firstTitle) : ('建议从第 ' + start + ' 关开始');
+    const primaryLabel = first ? (r.safetyOverride ? '先补安全：打开 ' + first.code + ' →' : '打开第一册：' + first.code + ' →') : ('进入我的学习中心 →');
+    const saveNext = encodeURIComponent('/result?save=1');
+    const guestBox = isGuest
+      ? '<div class="result-section"><h2>想保存这次结果？</h2><p class="small muted">注册后，这次测评、学习进度和打卡会保存到你的学习账号；不保存也可以继续看课件。</p><div class="action-row"><a class="btn primary" href="/register?next=' + saveNext + '&src=assessment_result">注册并保存 →</a><a class="btn ghost" href="/login?next=' + saveNext + '">已有账号，登录保存</a><button class="btn ghost" type="button" id="clearGuest">暂不保存，清除本次结果</button></div></div>'
+      : '';
+    const profileHint = !isGuest && window.__session && (!window.__session.profile || !window.__session.profile.identity)
+      ? '<div class="hintbox mt-12">还没补充学习情况（可选，不影响看课）→ <a href="/onboarding?next=' + encodeURIComponent('/result') + '">补充 20 秒</a></div>' : '';
     const badge = r.strong && r.strong.length ? r.strong.slice(0, 3).map(function (x) { return '<span class="badge green">会一点 · ' + ZX.escapeHtml(x) + '</span>'; }).join('') : '';
     const weakBadge = r.weak && r.weak.length ? r.weak.slice(0, 4).map(function (x) { return '<span class="badge red">待补 · ' + ZX.escapeHtml(x) + '</span>'; }).join('') : '';
     const review = (r.review || []).map(function (q, i) {
@@ -37,16 +68,21 @@
     area.innerHTML =
       '<div class="result-hero">' +
         '<div class="score-ring" style="--p:' + Math.round((r.score / r.total) * 100) + '"><div class="score-ring-inner"><b>' + r.score + '<span style="font-size:18px;color:var(--muted)"> /' + r.total + '</span></b><span>基础测评得分</span></div></div>' +
-        '<div><div class="level">你的基础等级 · ' + ZX.escapeHtml(r.levelLabel) + '</div><h1>建议从第 ' + start + ' 关开始</h1><p>' + ZX.escapeHtml(r.summary) + '</p>' +
-        '<div class="result-badges"><span class="badge gold">适合先了解：' + ZX.escapeHtml(r.suggestedClass) + '</span>' + badge + weakBadge + '</div></div>' +
+        '<div><div class="level">你的基础等级 · ' + ZX.escapeHtml(r.levelLabel) + ' · ' + (isGuest ? '游客结果 · 未保存' : '已保存到学习账号') + '</div><h1>' + ZX.escapeHtml(heading) + '</h1><p>' + ZX.escapeHtml(r.summary) + '</p>' +
+        '<div class="result-badges"><span class="badge gold">主线起点：第 ' + start + ' 关</span><span class="badge gold">参考班型：' + ZX.escapeHtml(r.suggestedClass) + '</span>' + (r.safetyOverride ? '<span class="badge red">先补 0.2 安全</span>' : '') + badge + weakBadge + '</div></div>' +
       '</div>' +
+      (r.safetyOverride ? '<div class="hintbox mt-12">' + ZX.escapeHtml(r.safetyNote || '') + '</div>' : '') +
       '<div class="result-section"><h2>推荐学习路径</h2><div class="path-list">' + path.map(function (c) {
         return '<div class="path-card"><b>' + ZX.escapeHtml(c.title) + '</b><span>' + ZX.escapeHtml(c.sub) + '</span></div>';
       }).join('') + '</div>' +
-      '<p class="small muted mt-12">' + ZX.escapeHtml(r.nextStep || '') + '</p></div>' +
-      '<div class="action-row"><a class="btn primary" href="/learn#chapter-' + start + '">进入我的学习中心 →</a><button class="btn ghost" type="button" onclick="ZX.copyText(\'m2230754951\',\'已复制微信号，备注：开源课件 + 姓名\')">想有人带：复制微信 m2230754951</button><a class="btn ghost" href="/assessment">重新测评</a></div>' +
+      (reviewChapters.length ? '<p class="small muted mt-12">可选复习：' + reviewChapters.map(function (c) { return ZX.escapeHtml(c.title); }).join('、') + '（不影响主线）</p>' : '') +
+      '<p class="small muted mt-12">' + ZX.escapeHtml(r.nextStep || '') + '</p>' + profileHint + '</div>' +
+      '<div class="action-row"><a class="btn primary" href="' + firstUrl + '">' + primaryLabel + '</a><a class="btn ghost" href="/learn' + (isGuest ? '' : '#chapter-' + start) + '">进入学习中心 →</a><button class="btn ghost" type="button" onclick="ZX.copyText(\'m2230754951\',\'已复制微信号，备注：开源课件 + 姓名\')">想有人带：复制微信 m2230754951</button><a class="btn ghost" href="/assessment">重新测评</a></div>' +
+      guestBox +
       '<div class="result-section"><h2>逐题解析</h2><p class="small muted" style="margin-bottom:8px">共 ' + r.total + ' 题，答对 ' + r.score + ' 题。点开看每题解析，不着急，先把不会的补上。</p>' + review + '</div>' +
       '<p class="small muted mt-24">说明：结果只用于建议学习起点和路线；班型建议需由老师看真机操作、试训后再确定。</p>';
+    const clearBtn = ZX.$('#clearGuest');
+    if (clearBtn) clearBtn.addEventListener('click', function () { sessionStorage.removeItem('zx_guest_assessment'); location.href = '/'; });
   }
 })();
 </script>

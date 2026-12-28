@@ -10,6 +10,7 @@
     "smoke": "node scripts/smoke.mjs",
     "shots": "node scripts/ui-shots.mjs",
     "ui-flow": "node scripts/ui-flow.mjs",
+    "ui-guest-flow": "node scripts/ui-guest-flow.mjs",
     "reset": "node scripts/reset-data.mjs"
   }
 }

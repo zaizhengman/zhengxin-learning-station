@@ -20,10 +20,10 @@
     <div class="result-section" style="margin-top:0"><h2 style="font-size:20px">最近学习</h2><div id="recent" class="recent-list"></div></div>
     <div class="result-section" style="margin-top:0"><h2 style="font-size:20px">今日学习建议</h2><div id="advice"></div></div>
   </div>
-  <div class="sec-title mt-32"><h2>七关课件</h2><p>点亮「已看过」的册数会随你打开课件自动增加</p></div>
+  <div class="sec-title mt-32"><h2>七关课件</h2><p>记录「已打开」的册数会随你打开课件自动增加（只统计打开，不等于学完）</p></div>
   <div class="chapter-list" id="chapterList"><div class="loading">正在加载课件目录…</div></div>
 </div>
-<footer class="site-footer"><div class="container"><span>正心工控 · 电气自动化星海 · 学习站本地 V1</span><span>原始课件 V6.1.032 · 51 册 / 1367 页</span></div></footer>
+<footer class="site-footer"><div class="container"><span>正心工控 · 电气自动化星海 · 学习站本地 V1</span><span>原始课件 V6.1.032 · 51 册 · 7 个已开放关卡</span></div></footer>
 <script src="/app.js"></script>
 <script>
 (function () {
@@ -45,7 +45,7 @@
     const st = data.stats;
     const percent = st.totalBooks ? Math.round((st.visitedBooks / st.totalBooks) * 100) : 0;
     ZX.$('#stats').innerHTML =
-      '<div class="stat-box"><b>' + st.visitedBooks + '<span style="font-size:15px;color:var(--muted)"> / ' + st.totalBooks + '</span></b><span>已看过的课件册数（' + percent + '%）</span></div>' +
+      '<div class="stat-box"><b>' + st.visitedBooks + '<span style="font-size:15px;color:var(--muted)"> / ' + st.totalBooks + '</span></b><span>已打开的课件册数（' + percent + '%）</span></div>' +
       '<div class="stat-box"><b>' + (data.suggestedStart === null ? '—' : data.suggestedStart) + '</b><span>测评建议起点关</span></div>' +
       '<div class="stat-box"><b>' + st.days + '</b><span>累计打卡天数</span></div>' +
       '<div class="stat-box"><b>' + (st.todayChecked ? '✓' : '0') + '</b><span>今日打卡</span></div>';
@@ -75,12 +75,12 @@
     // chapters
     chaptersEl.innerHTML = data.chapters.map(function (c) {
       const books = c.books.map(function (b) {
-        return '<div class="book-row"><span class="code">' + ZX.escapeHtml(b.code || '') + '</span><a href="' + b.url + '">' + ZX.escapeHtml(b.title) + '</a>' + (b.visited ? '<span class="done">✓ 已看过</span>' : '<span class="todo">未看</span>') + '</div>';
+        return '<div class="book-row"><span class="code">' + ZX.escapeHtml(b.code || '') + '</span><a href="' + b.url + '">' + ZX.escapeHtml(b.title) + '</a>' + (b.visited ? '<span class="done">✓ 已打开</span>' : '<span class="todo">未打开</span>') + '</div>';
       }).join('');
       return '<article class="chapter-card" id="chapter-' + c.num + '">' +
         '<div class="chapter-main"><div class="chapter-num">' + c.num + '</div>' +
         '<div class="chapter-info"><h3>' + ZX.escapeHtml(c.title) + (data.suggestedStart === c.num ? ' <span class="badge gold">建议从这里开始</span>' : '') + '</h3><p>' + ZX.escapeHtml(c.sub) + '</p></div>' +
-        '<div class="chapter-progress"><div class="line"><span>已看过 ' + c.visited + ' / ' + c.total + ' 册</span><span>' + c.percent + '%</span></div><div class="progress-track" style="margin-bottom:0"><div class="progress-fill" style="width:' + c.percent + '%"></div></div></div>' +
+        '<div class="chapter-progress"><div class="line"><span>已打开 ' + c.visited + ' / ' + c.total + ' 册</span><span>' + c.percent + '%</span></div><div class="progress-track" style="margin-bottom:0"><div class="progress-fill" style="width:' + c.percent + '%"></div></div></div>' +
         (c.hubUrl ? '<a class="btn ghost sm" href="' + c.hubUrl + '">打开总览 →</a>' : '') + '</div>' +
         '<details class="chapter-books"><summary>查看本关 ' + c.total + ' 册书单</summary>' + books + '</details></article>';
     }).join('');
