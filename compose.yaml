@@ -1,0 +1,13 @@
+services:
+  learning:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8788:8788"
+    environment:
+      - ZX_HOST=0.0.0.0
+      - ZX_PORT=8788
+      - ZX_ADMIN_PASSWORD=${ZX_ADMIN_PASSWORD:?请先在 .env 设置 ZX_ADMIN_PASSWORD}
+    volumes:
+      - ./course:/app/course:ro
+      - ./data:/app/data

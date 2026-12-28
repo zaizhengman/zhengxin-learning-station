@@ -269,6 +269,9 @@ function servePage(res, pathname) {
 
 async function handleApi(req, res, url) {
   const p = url.pathname; const method = req.method;
+  if (p === '/api/health' && method === 'GET') {
+    return sendJson(res, 200, { ok: true, service: 'zhengxin-learning-station', version: 'local-v1', books: catalog.bookCount, chapters: catalog.chapters.length, time: nowIso() });
+  }
   // Session
   if (p === '/api/session' && method === 'GET') {
     const user = sessionUser(req, res);
