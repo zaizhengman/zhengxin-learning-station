@@ -7,6 +7,7 @@
 **开源仓库**：https://github.com/zaizhengman/zhengxin-learning-station  
 代码采用 MIT 许可证（见 `LICENSE`）；课程课件不重复放进本仓库，版权与获取方式见 `NOTICE.md`。
 
+**课件在线版**：https://zaizhengman.github.io/zhengxin-gongkong-ppt/ （V6.1.032，51 册 / 1367 页）  
 **要把它部署成公网网页版**：看 [docs/网页版部署.md](docs/网页版部署.md)（Docker / Node + Caddy / 上线前检查 / 备份）。  
 配套：`Dockerfile`、`compose.yaml`、`deploy/Caddyfile`。
 
