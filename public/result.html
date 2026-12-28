@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>我的测评结果 · 正心工控学习站</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body data-page="result">
+<div id="site-header"></div>
+<div class="container result-wrap">
+  <div id="resultArea"><div class="loading">正在读取你的测评结果…</div></div>
+</div>
+<footer class="site-footer"><div class="container"><span>正心工控 · 电气自动化星海 · 学习站本地 V1</span><span>测评为学习起点建议，不构成就业或录取承诺</span></div></footer>
+<script src="/app.js"></script>
+<script>
+(function () {
+  const area = ZX.$('#resultArea');
+  ZX.ready.then(function (s) {
+    if (!ZX.requireLogin(s)) return;
+    if (!s.profile || !s.profile.identity) { location.href = '/onboarding'; return; }
+    if (!s.assessment || !s.assessment.result) { location.href = '/assessment'; return; }
+    render(s.assessment);
+  });
+  function render(a) {
+    const r = a.result;
+    const start = r.startChapter;
+    const path = r.suggestedPath || [];
+    const badge = r.strong && r.strong.length ? r.strong.slice(0, 3).map(function (x) { return '<span class="badge green">会一点 · ' + ZX.escapeHtml(x) + '</span>'; }).join('') : '';
+    const weakBadge = r.weak && r.weak.length ? r.weak.slice(0, 4).map(function (x) { return '<span class="badge red">待补 · ' + ZX.escapeHtml(x) + '</span>'; }).join('') : '';
+    const review = (r.review || []).map(function (q, i) {
+      return '<details class="review-item"><summary>' + (q.correct ? '✓' : '✗') + '　第 ' + (i + 1) + ' 题 · ' + ZX.escapeHtml(q.prompt) + '</summary>' +
+        '<div class="ans">你的答案：<i>' + ZX.escapeHtml(q.selected_text) + '</i><br>正确答案：<b>' + ZX.escapeHtml(q.correct_text) + '</b></div>' +
+        '<div class="explain">' + ZX.escapeHtml(q.explain) + '</div></details>';
+    }).join('');
+    area.innerHTML =
+      '<div class="result-hero">' +
+        '<div class="score-ring" style="--p:' + Math.round((r.score / r.total) * 100) + '"><div class="score-ring-inner"><b>' + r.score + '<span style="font-size:18px;color:var(--muted)"> /' + r.total + '</span></b><span>基础测评得分</span></div></div>' +
+        '<div><div class="level">你的基础等级 · ' + ZX.escapeHtml(r.levelLabel) + '</div><h1>建议从第 ' + start + ' 关开始</h1><p>' + ZX.escapeHtml(r.summary) + '</p>' +
+        '<div class="result-badges"><span class="badge gold">适合先了解：' + ZX.escapeHtml(r.suggestedClass) + '</span>' + badge + weakBadge + '</div></div>' +
+      '</div>' +
+      '<div class="result-section"><h2>推荐学习路径</h2><div class="path-list">' + path.map(function (c) {
+        return '<div class="path-card"><b>' + ZX.escapeHtml(c.title) + '</b><span>' + ZX.escapeHtml(c.sub) + '</span></div>';
+      }).join('') + '</div>' +
+      '<p class="small muted mt-12">' + ZX.escapeHtml(r.nextStep || '') + '</p></div>' +
+      '<div class="action-row"><a class="btn primary" href="/learn#chapter-' + start + '">进入我的学习中心 →</a><button class="btn ghost" type="button" onclick="ZX.copyText(\'m2230754951\',\'已复制微信号，备注：开源课件 + 姓名\')">想有人带：复制微信 m2230754951</button><a class="btn ghost" href="/assessment">重新测评</a></div>' +
+      '<div class="result-section"><h2>逐题解析</h2><p class="small muted" style="margin-bottom:8px">共 ' + r.total + ' 题，答对 ' + r.score + ' 题。点开看每题解析，不着急，先把不会的补上。</p>' + review + '</div>' +
+      '<p class="small muted mt-24">说明：结果只用于建议学习起点和路线；班型建议需由老师看真机操作、试训后再确定。</p>';
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>1 分钟基础测评 · 正心工控学习站</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body data-page="assessment">
+<div id="site-header"></div>
+<div class="container assess-wrap">
+  <div class="assess-top">
+    <div><a class="back-link" href="/learn">← 学习中心</a><div class="hintbox" id="profileLine" style="display:none"></div></div>
+    <span class="tag" id="progressText">第 1 / 10 题</span>
+  </div>
+  <div class="progress-track"><div class="progress-fill" id="progressFill" style="width:10%"></div></div>
+  <div id="assessArea"><div class="loading">正在准备题目…</div></div>
+  <div id="resultShortcut" class="hintbox mt-24 hidden">你已经做过一次测评了。可以 <a href="/result">查看上次结果</a>，也可以重新测一次（新的结果会覆盖为最新结果）。</div>
+</div>
+<footer class="site-footer"><div class="container"><span>正心工控 · 电气自动化星海 · 学习站本地 V1</span><span>测评结果仅作学习起点建议</span></div></footer>
+<script src="/app.js"></script>
+<script>
+(function () {
+  let questions = [], answers = [], index = 0, profile = null;
+  const area = ZX.$('#assessArea');
+
+  ZX.ready.then(async function (s) {
+    if (!ZX.requireLogin(s)) return;
+    profile = s.profile;
+    if (!profile || !profile.identity) { location.href = '/onboarding'; return; }
+    if (s.assessment) ZX.$('#resultShortcut').classList.remove('hidden');
+    ZX.$('#profileLine').style.display = 'block';
+    ZX.$('#profileLine').textContent = '你的情况：' + [profile.identity, profile.education, profile.major, profile.experience].filter(Boolean).join(' · ');
+    try {
+      const data = await ZX.api('/api/assessment/questions');
+      questions = data.questions || [];
+      answers = new Array(questions.length).fill(null);
+      render();
+    } catch (e) { area.innerHTML = '<div class="form-error">加载题目失败：' + ZX.escapeHtml(e.message) + '</div>'; }
+  });
+
+  function render() {
+    const q = questions[index];
+    if (!q) return;
+    const total = questions.length;
+    ZX.$('#progressText').textContent = '第 ' + (index + 1) + ' / ' + total + ' 题';
+    ZX.$('#progressFill').style.width = Math.round(((index + 1) / total) * 100) + '%';
+    const letters = ['A', 'B', 'C', 'D', 'E', 'F'];
+    area.innerHTML = '<div class="q-card">' +
+      '<div class="q-index">QUESTION ' + String(index + 1).padStart(2, '0') + ' · ' + ZX.escapeHtml(q.tag) + '</div>' +
+      '<div class="q-title">' + ZX.escapeHtml(q.prompt) + '</div>' +
+      '<div class="option-list">' + q.options.map(function (opt, i) {
+        const sel = answers[index] === i ? ' selected' : '';
+        return '<div class="option-item' + sel + '" role="button" tabindex="0" data-opt="' + i + '"><span class="option-letter">' + letters[i] + '</span><span class="option-text">' + ZX.escapeHtml(opt) + '</span></div>';
+      }).join('') + '</div>' +
+      '<div class="q-actions">' +
+        '<div class="flex"><button class="btn ghost sm" id="prevBtn" ' + (index === 0 ? 'disabled' : '') + '>← 上一题</button><button class="link-btn q-hint" id="skipBtn" type="button">不确定，跳过这题</button></div>' +
+        '<button class="btn primary" id="nextBtn" type="button">' + (index === total - 1 ? '提交测评 →' : '下一题 →') + '</button>' +
+      '</div>' +
+      '<div class="q-hint mt-12">不会的题可以选最接近的答案，或跳过；最后会给你完整解析。</div>' +
+    '</div>';
+    Array.from(area.querySelectorAll('.option-item')).forEach(function (el) {
+      el.addEventListener('click', function () { choose(Number(el.dataset.opt)); });
+      el.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); choose(Number(el.dataset.opt)); } });
+    });
+    ZX.$('#prevBtn').addEventListener('click', function () { if (index > 0) { index--; render(); } });
+    ZX.$('#skipBtn').addEventListener('click', function () { answers[index] = null; next(); });
+    ZX.$('#nextBtn').addEventListener('click', next);
+  }
+  function choose(i) { answers[index] = i; render(); }
+  function next() {
+    if (index < questions.length - 1) { index++; render(); return; }
+    submit();
+  }
+  async function submit() {
+    const unanswered = answers.filter(function (a) { return a === null || a === undefined; }).length;
+    if (unanswered && !confirm('还有 ' + unanswered + ' 题没有作答，确定提交吗？')) return;
+    const btn = ZX.$('#nextBtn'); if (btn) { btn.disabled = true; btn.textContent = '正在计算…'; }
+    try {
+      await ZX.api('/api/assessment/submit', { method: 'POST', body: { answers: answers.map(function (a) { return a === null || a === undefined ? -1 : a; }) } });
+      location.href = '/result';
+    } catch (e) {
+      ZX.toast('提交失败：' + e.message, true);
+      if (btn) { btn.disabled = false; btn.textContent = '提交测评 →'; }
+    }
+  }
+})();
+</script>
+</body>
+</html>

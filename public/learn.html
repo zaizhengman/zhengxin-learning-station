@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>我的学习中心 · 正心工控学习站</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body data-page="learn">
+<div id="site-header"></div>
+<div class="container">
+  <div class="page-head">
+    <div><h1>我的学习中心</h1><p id="greet">正在读取你的学习进度…</p></div>
+    <div class="flex"><button class="btn primary" id="checkinBtn" type="button">今日打卡</button><a class="btn ghost" href="/assessment">重新测评</a></div>
+  </div>
+  <div id="flash"></div>
+  <div class="stat-strip" id="stats"></div>
+  <div class="grid-2">
+    <div class="result-section" style="margin-top:0"><h2 style="font-size:20px">最近学习</h2><div id="recent" class="recent-list"></div></div>
+    <div class="result-section" style="margin-top:0"><h2 style="font-size:20px">今日学习建议</h2><div id="advice"></div></div>
+  </div>
+  <div class="sec-title mt-32"><h2>七关课件</h2><p>点亮「已看过」的册数会随你打开课件自动增加</p></div>
+  <div class="chapter-list" id="chapterList"><div class="loading">正在加载课件目录…</div></div>
+</div>
+<footer class="site-footer"><div class="container"><span>正心工控 · 电气自动化星海 · 学习站本地 V1</span><span>原始课件 V6.1.032 · 51 册 / 1367 页</span></div></footer>
+<script src="/app.js"></script>
+<script>
+(function () {
+  let data = null, session = null;
+  const chaptersEl = ZX.$('#chapterList');
+  ZX.ready.then(async function (s) {
+    session = s;
+    if (!ZX.requireLogin(s)) return;
+    ZX.$('#greet').textContent = s.user.name + '，你好。这里是你在这台电脑上的学习足迹。';
+    await load();
+  });
+  async function load() {
+    try {
+      data = await ZX.api('/api/learn/overview');
+      render();
+    } catch (e) { chaptersEl.innerHTML = '<div class="form-error">加载失败：' + ZX.escapeHtml(e.message) + '</div>'; }
+  }
+  function render() {
+    const st = data.stats;
+    const percent = st.totalBooks ? Math.round((st.visitedBooks / st.totalBooks) * 100) : 0;
+    ZX.$('#stats').innerHTML =
+      '<div class="stat-box"><b>' + st.visitedBooks + '<span style="font-size:15px;color:var(--muted)"> / ' + st.totalBooks + '</span></b><span>已看过的课件册数（' + percent + '%）</span></div>' +
+      '<div class="stat-box"><b>' + (data.suggestedStart === null ? '—' : data.suggestedStart) + '</b><span>测评建议起点关</span></div>' +
+      '<div class="stat-box"><b>' + st.days + '</b><span>累计打卡天数</span></div>' +
+      '<div class="stat-box"><b>' + (st.todayChecked ? '✓' : '0') + '</b><span>今日打卡</span></div>';
+    const btn = ZX.$('#checkinBtn');
+    btn.disabled = !!st.todayChecked;
+    btn.textContent = st.todayChecked ? '今日已打卡 ✓' : '今日打卡';
+    ZX.$('#checkinBtn').onclick = checkin;
+
+    // advice
+    let advice = '';
+    if (!data.assessment) {
+      advice = '<div class="hintbox">你还没有做基础测评。先花 1 分钟测一测，我才能给你更准确的起点建议。<div class="mt-12"><a class="btn primary sm" href="/assessment">去做 1 分钟测评 →</a></div></div>';
+    } else {
+      const startCh = data.chapters.find(function (c) { return c.num === data.suggestedStart; });
+      advice = '<div class="hintbox">根据你的测评（' + data.assessment.score + '/' + data.assessment.total + ' · ' + ZX.escapeHtml(data.assessment.levelLabel) + '），建议从 <b>第 ' + data.suggestedStart + ' 关</b> 开始。' +
+        (startCh ? '<br>先打开：<a href="' + startCh.hubUrl + '">' + ZX.escapeHtml(startCh.title) + ' 总览 →</a>' : '') +
+        '<br><span class="muted">' + ZX.escapeHtml(data.assessment.suggestedClass) + '</span></div>';
+    }
+    ZX.$('#advice').innerHTML = advice;
+
+    // recent
+    const recent = data.recent || [];
+    ZX.$('#recent').innerHTML = recent.length ? recent.map(function (r) {
+      return '<div class="recent-row"><span class="badge">' + (r.chapter === null || r.chapter === undefined ? '课件' : '第 ' + r.chapter + ' 关') + '</span><a href="' + r.url + '">' + ZX.escapeHtml(r.title || '课件页面') + '</a><time>' + ZX.fmtTime(r.last_seen) + '</time></div>';
+    }).join('') : '<div class="empty">还没有学习记录。打开任意一册课件，回到这里就会出现足迹。</div>';
+
+    // chapters
+    chaptersEl.innerHTML = data.chapters.map(function (c) {
+      const books = c.books.map(function (b) {
+        return '<div class="book-row"><span class="code">' + ZX.escapeHtml(b.code || '') + '</span><a href="' + b.url + '">' + ZX.escapeHtml(b.title) + '</a>' + (b.visited ? '<span class="done">✓ 已看过</span>' : '<span class="todo">未看</span>') + '</div>';
+      }).join('');
+      return '<article class="chapter-card" id="chapter-' + c.num + '">' +
+        '<div class="chapter-main"><div class="chapter-num">' + c.num + '</div>' +
+        '<div class="chapter-info"><h3>' + ZX.escapeHtml(c.title) + (data.suggestedStart === c.num ? ' <span class="badge gold">建议从这里开始</span>' : '') + '</h3><p>' + ZX.escapeHtml(c.sub) + '</p></div>' +
+        '<div class="chapter-progress"><div class="line"><span>已看过 ' + c.visited + ' / ' + c.total + ' 册</span><span>' + c.percent + '%</span></div><div class="progress-track" style="margin-bottom:0"><div class="progress-fill" style="width:' + c.percent + '%"></div></div></div>' +
+        (c.hubUrl ? '<a class="btn ghost sm" href="' + c.hubUrl + '">打开总览 →</a>' : '') + '</div>' +
+        '<details class="chapter-books"><summary>查看本关 ' + c.total + ' 册书单</summary>' + books + '</details></article>';
+    }).join('');
+    if (location.hash && /^#chapter-\d+$/.test(location.hash)) {
+      const el = document.querySelector(location.hash);
+      if (el) setTimeout(function () { el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 100);
+    }
+  }
+  async function checkin() {
+    const btn = ZX.$('#checkinBtn'); btn.disabled = true;
+    try {
+      const r = await ZX.api('/api/learn/checkin', { method: 'POST', body: {} });
+      ZX.toast('今日打卡成功，已累计 ' + r.days + ' 天');
+      await load();
+    } catch (e) { ZX.toast('打卡失败：' + e.message, true); btn.disabled = false; }
+  }
+})();
+</script>
+</body>
+</html>

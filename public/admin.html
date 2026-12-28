@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>管理后台 · 正心工控学习站</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body data-page="admin">
+<div id="site-header"></div>
+<div class="container wide">
+  <div class="page-head">
+    <div><h1>管理后台</h1><p id="adminSub">本地 V1 · 用户、测评与跟进</p></div>
+    <div class="flex"><button class="btn ghost sm" id="reloadBtn" type="button">刷新数据</button><a class="btn primary sm" href="/api/admin/export.csv">导出 CSV</a></div>
+  </div>
+  <div id="adminArea"><div class="loading">正在读取…</div></div>
+</div>
+<footer class="site-footer"><div class="container"><span>正心工控 · 电气自动化星海 · 学习站本地 V1</span><span>仅管理员可见 · 数据仅存本机</span></div></footer>
+<script src="/app.js"></script>
+<script>
+(function () {
+  let model = null, filters = { q: '', level: '', status: '' };
+  const area = ZX.$('#adminArea');
+  ZX.ready.then(function (s) {
+    if (!s.user) { location.href = '/login?next=' + encodeURIComponent('/admin'); return; }
+    if (s.user.role !== 'admin') {
+      area.innerHTML = '<div class="form-card"><h2>仅管理员可访问</h2><p class="muted mt-12">当前登录的是普通学习账号。请退出后使用管理员账号 <b>admin</b> 登录。</p><div class="mt-12"><a class="btn ghost" href="/">回首页</a></div></div>';
+      return;
+    }
+    load();
+  });
+  ZX.$('#reloadBtn').addEventListener('click', load);
+
+  async function load() {
+    area.innerHTML = '<div class="loading">正在读取…</div>';
+    try {
+      model = await ZX.api('/api/admin/overview');
+      renderShell();
+      render();
+    } catch (e) { area.innerHTML = '<div class="form-error">加载失败：' + ZX.escapeHtml(e.message) + '</div>'; }
+  }
+  function statusLabel(v) { return (model.followStatuses.find(function (x) { return x.value === v; }) || {}).label || v; }
+  function renderShell() {
+    const c = model.counts;
+    ZX.$('#adminSub').textContent = '本地 V1 · ' + model.today + ' · 管理员 ' + (window.__session.user.name || 'admin');
+    area.innerHTML =
+      '<div class="stat-strip" style="grid-template-columns:repeat(6,1fr)">' +
+        '<div class="stat-box"><b>' + c.total + '</b><span>注册用户</span></div>' +
+        '<div class="stat-box"><b>' + c.assessed + '</b><span>完成测评</span></div>' +
+        '<div class="stat-box"><b>' + c.todayNew + '</b><span>今日新增</span></div>' +
+        '<div class="stat-box"><b>' + c.activeLearners + '</b><span>看过课件</span></div>' +
+        '<div class="stat-box"><b>' + c.checkinToday + '</b><span>今日打卡</span></div>' +
+        '<div class="stat-box"><b>' + (c.byFollow.in_group || 0) + '</b><span>已进群</span></div>' +
+      '</div>' +
+      '<div class="hintbox">跟进状态在这里手动标记：未跟进 → 已加微信 → 已进群 → 已试训 → 已报班。导出 CSV 会带上测评、画像、学习数据和跟进状态。</div>' +
+      '<div class="toolbar"><input class="search" id="q" placeholder="搜姓名 / 手机号 / 来源…" value="' + ZX.escapeHtml(filters.q) + '">' +
+        '<select id="fLevel"><option value="">全部等级</option><option value="0">刚起步</option><option value="1">有电气基础</option><option value="2">可以开始 PLC</option><option value="3">可以进入核心进阶</option><option value="4">可以挑战高阶</option></select>' +
+        '<select id="fStatus"><option value="">全部跟进状态</option>' + model.followStatuses.map(function (s) { return '<option value="' + s.value + '">' + ZX.escapeHtml(s.label) + '</option>'; }).join('') + '</select>' +
+        '<span class="count" id="count"></span></div>' +
+      '<div class="table-wrap"><table><thead><tr><th>用户</th><th>手机号</th><th>测评</th><th>建议起点</th><th>画像</th><th>学习</th><th>跟进状态</th><th>注册 / 最近登录</th><th></th></tr></thead><tbody id="tbody"></tbody></table></div>' +
+      '<div class="hintbox mt-12">本地 V1：未接真实短信/微信/支付；「已加微信」「已进群」等由管理员手动标记。</div>';
+    ZX.$('#fLevel').value = filters.level; ZX.$('#fStatus').value = filters.status;
+    ZX.$('#q').addEventListener('input', function () { filters.q = this.value; render(); });
+    ZX.$('#fLevel').addEventListener('change', function () { filters.level = this.value; render(); });
+    ZX.$('#fStatus').addEventListener('change', function () { filters.status = this.value; render(); });
+  }
+  function rowsFiltered() {
+    const q = filters.q.trim().toLowerCase();
+    return model.users.filter(function (u) {
+      if (q && ![u.name, u.phone, u.source].join(' ').toLowerCase().includes(q)) return false;
+      if (filters.level !== '' && (!u.assessment || String(u.assessment.level) !== filters.level)) return false;
+      if (filters.status && u.follow_status !== filters.status) return false;
+      return true;
+    });
+  }
+  function render() {
+    const rows = rowsFiltered();
+    ZX.$('#count').textContent = '显示 ' + rows.length + ' / ' + model.users.length + ' 人';
+    ZX.$('#tbody').innerHTML = rows.length ? rows.map(function (u) {
+      const a = u.assessment;
+      const tags = [u.profile.identity, u.profile.major, u.profile.goal].filter(Boolean).join(' · ');
+      return '<tr>' +
+        '<td><div class="user-name">' + ZX.escapeHtml(u.name) + '</div><div class="user-sub">' + ZX.escapeHtml(u.source || 'local') + '</div></td>' +
+        '<td>' + ZX.escapeHtml(u.phone) + '</td>' +
+        '<td>' + (a ? '<b>' + a.score + ' / ' + a.total + '</b> <span class="level-pill level-' + a.level + '">' + ZX.escapeHtml(a.levelLabel) + '</span>' : '<span class="muted">未测评</span>') + '</td>' +
+        '<td>' + (a ? '第 ' + a.startChapter + ' 关' : '—') + '</td>' +
+        '<td><div>' + ZX.escapeHtml(tags || '未填写') + '</div><div class="user-sub">' + ZX.escapeHtml(u.profile.experience || '') + '</div></td>' +
+        '<td>' + u.visitedBooks + ' 册 · 打卡 ' + u.checkinDays + ' 天</td>' +
+        '<td><select class="status-select" data-id="' + u.id + '">' + model.followStatuses.map(function (s) { return '<option value="' + s.value + '"' + (s.value === u.follow_status ? ' selected' : '') + '>' + ZX.escapeHtml(s.label) + '</option>'; }).join('') + '</select></td>' +
+        '<td><div>' + ZX.fmtDate(u.created_at) + '</div><div class="user-sub">' + ZX.fmtTime(u.last_login_at) + '</div></td>' +
+        '<td><button class="btn ghost xs detailBtn" data-id="' + u.id + '" type="button">详情</button></td>' +
+      '</tr>';
+    }).join('') : '<tr><td colspan="9"><div class="empty">没有符合条件的用户</div></td></tr>';
+    Array.from(document.querySelectorAll('.status-select')).forEach(function (sel) {
+      sel.addEventListener('change', async function () {
+        const id = Number(sel.dataset.id), v = sel.value;
+        sel.disabled = true;
+        try {
+          await ZX.api('/api/admin/users/' + id + '/follow', { method: 'PATCH', body: { follow_status: v } });
+          const u = model.users.find(function (x) { return x.id === id; }); if (u) u.follow_status = v;
+          if (filters.status) render();
+          ZX.toast('已更新为：' + statusLabel(v));
+        } catch (e) { ZX.toast('更新失败：' + e.message, true); sel.disabled = false; }
+      });
+    });
+    Array.from(document.querySelectorAll('.detailBtn')).forEach(function (b) {
+      b.addEventListener('click', function () { openDetail(Number(b.dataset.id)); });
+    });
+  }
+  function openDetail(id) {
+    const u = model.users.find(function (x) { return x.id === id; }); if (!u) return;
+    const a = u.assessment;
+    const row = function (k, v) { return '<div class="me-item"><span>' + k + '</span><span>' + (v || '—') + '</span></div>'; };
+    const html = '<div class="modal-bg" id="modalBg"><div class="modal"><button class="modal-close" type="button" id="modalClose">×</button><h3>' + ZX.escapeHtml(u.name) + ' <span class="muted small">' + ZX.escapeHtml(u.phone) + '</span></h3>' +
+      '<div class="muted small">注册 ' + ZX.fmtTime(u.created_at) + ' · 来源 ' + ZX.escapeHtml(u.source || 'local') + '</div>' +
+      '<div class="result-section" style="margin-top:12px"><h2 style="font-size:18px">学习情况</h2>' +
+        row('身份', u.profile.identity) + row('学历', u.profile.education) + row('专业', u.profile.major) + row('基础', u.profile.experience) + row('目标', u.profile.goal) + row('每天时间', u.profile.daily_time) +
+      '</div>' +
+      '<div class="result-section"><h2 style="font-size:18px">测评结果</h2>' +
+        (a ? row('分数', a.score + ' / ' + a.total) + row('等级', a.levelLabel) + row('建议起点', '第 ' + a.startChapter + ' 关') + row('建议班型', a.suggestedClass) + row('强项', (a.strong || []).join('、')) + row('待补', (a.weak || []).join('、')) + row('总结', a.summary) : '<div class="muted">还没做测评</div>') +
+      '</div>' +
+      '<div class="result-section"><h2 style="font-size:18px">学习</h2>' + row('已看课件', u.visitedBooks + ' 册') + row('打卡', u.checkinDays + ' 天') + row('最近访问', ZX.fmtTime(u.last_seen_at)) + '</div>' +
+      '<div class="mt-12"><button class="btn ghost sm" type="button" id="copyPhone">复制手机号</button></div>' +
+    '</div></div>';
+    document.body.insertAdjacentHTML('beforeend', html);
+    const close = function () { const el = ZX.$('#modalBg'); if (el) el.remove(); };
+    ZX.$('#modalClose').onclick = close; ZX.$('#modalBg').onclick = function (ev) { if (ev.target.id === 'modalBg') close(); };
+    ZX.$('#copyPhone').onclick = function () { ZX.copyText(u.phone, '已复制手机号'); };
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>登录 · 正心工控学习站</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body data-page="login">
+<div id="site-header"></div>
+<div class="container">
+  <div class="auth-wrap">
+    <aside class="auth-aside">
+      <h2>欢迎回来</h2>
+      <p>登录后继续你的学习路线、查看测评结果与学习足迹。</p>
+      <ul>
+        <li>1 分钟基础测评</li>
+        <li>51 册网页版电气自动化课件</li>
+        <li>每关学习进度自动记录</li>
+        <li>打卡与学习足迹</li>
+      </ul>
+      <p class="small mt-24" style="color:#8c7a60">还没有账号？<a href="/register">免费注册 →</a></p>
+    </aside>
+    <main class="auth-panel">
+      <h3>登录学习站</h3>
+      <div class="sub">本地测试账号 / 管理员均从这里登录</div>
+      <div id="err" class="form-error hidden"></div>
+      <form id="loginForm" novalidate>
+        <div class="field"><label for="identifier">手机号 / 管理员账号</label><input id="identifier" name="identifier" autocomplete="username" placeholder="例如 13800000000" required></div>
+        <div class="field"><label for="password">密码</label><input id="password" name="password" type="password" autocomplete="current-password" placeholder="至少 6 位" required></div>
+        <button class="btn primary block" type="submit" id="submitBtn">登录 →</button>
+      </form>
+      <p class="small muted mt-18">管理员账号：<b style="color:#d8c39a">admin</b>（初始密码见 README / data/管理员初始密码.txt）</p>
+      <p class="small muted mt-8"><a href="/register">没有账号？先注册</a>　·　<a href="/">回首页</a></p>
+    </main>
+  </div>
+</div>
+<footer class="site-footer"><div class="container"><span>正心工控 · 电气自动化星海 · 学习站本地 V1</span><span>本地账号系统 · 数据仅存本机</span></div></footer>
+<script src="/app.js"></script>
+<script>
+(function () {
+  const next = (ZX.query('next') || '/learn');
+  const safeNext = next.startsWith('/') && !next.startsWith('//') ? next : '/learn';
+  ZX.ready.then(function (s) { if (s.user) location.href = safeNext; });
+  const err = ZX.$('#err');
+  ZX.$('#loginForm').addEventListener('submit', async function (ev) {
+    ev.preventDefault();
+    err.classList.add('hidden');
+    const identifier = ZX.$('#identifier').value.trim();
+    const password = ZX.$('#password').value;
+    if (!identifier || !password) { err.textContent = '请填写账号和密码'; err.classList.remove('hidden'); return; }
+    const btn = ZX.$('#submitBtn'); btn.disabled = true; btn.textContent = '登录中…';
+    try {
+      await ZX.api('/api/auth/login', { method: 'POST', body: { identifier, password } });
+      location.href = safeNext;
+    } catch (e) {
+      err.textContent = e.message; err.classList.remove('hidden'); btn.disabled = false; btn.textContent = '登录 →';
+    }
+  });
+})();
+</script>
+</body>
+</html>

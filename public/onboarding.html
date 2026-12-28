@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>学习情况 · 正心工控学习站</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body data-page="onboarding">
+<div id="site-header"></div>
+<div class="container form-wrap">
+  <a class="back-link" href="/learn">← 稍后再说，先去学习中心</a>
+  <div class="form-card">
+    <h2>先认识你，再安排起点</h2>
+    <p class="sub">这几项只用来给你推荐更合适的学习路线；填完就可以做 1 分钟测评。</p>
+    <div id="err" class="form-error hidden"></div>
+    <form id="profileForm">
+      <div class="field">
+        <label>你现在是？</label>
+        <div class="choice-row" data-group="identity">
+          <label class="choice-pill"><input type="radio" name="identity" value="在校生"><span>在校生</span></label>
+          <label class="choice-pill"><input type="radio" name="identity" value="应届生"><span>应届生</span></label>
+          <label class="choice-pill"><input type="radio" name="identity" value="转行中"><span>转行中</span></label>
+          <label class="choice-pill"><input type="radio" name="identity" value="在职人员"><span>在职人员</span></label>
+          <label class="choice-pill"><input type="radio" name="identity" value="其他"><span>其他</span></label>
+        </div>
+      </div>
+      <div class="field-grid">
+        <div class="field"><label>最高学历</label><div class="choice-row" data-group="education">
+          <label class="choice-pill"><input type="radio" name="education" value="初中"><span>初中</span></label>
+          <label class="choice-pill"><input type="radio" name="education" value="高中/中专"><span>高中 / 中专</span></label>
+          <label class="choice-pill"><input type="radio" name="education" value="大专"><span>大专</span></label>
+          <label class="choice-pill"><input type="radio" name="education" value="本科及以上"><span>本科及以上</span></label>
+        </div></div>
+        <div class="field"><label>专业背景</label><div class="choice-row" data-group="major">
+          <label class="choice-pill"><input type="radio" name="major" value="工科相关"><span>工科相关</span></label>
+          <label class="choice-pill"><input type="radio" name="major" value="非工科"><span>非工科</span></label>
+        </div></div>
+      </div>
+      <div class="field">
+        <label>你目前的电气 / 自动化基础</label>
+        <div class="choice-row" data-group="experience">
+          <label class="choice-pill"><input type="radio" name="experience" value="零基础"><span>零基础</span></label>
+          <label class="choice-pill"><input type="radio" name="experience" value="了解一点"><span>了解一点</span></label>
+          <label class="choice-pill"><input type="radio" name="experience" value="做过实验/课程设计"><span>做过实验 / 课程设计</span></label>
+          <label class="choice-pill"><input type="radio" name="experience" value="有现场经验"><span>有现场经验</span></label>
+        </div>
+      </div>
+      <div class="field-grid">
+        <div class="field"><label>你的目标</label><div class="choice-row" data-group="goal">
+          <label class="choice-pill"><input type="radio" name="goal" value="转行进阶"><span>转行进阶</span></label>
+          <label class="choice-pill"><input type="radio" name="goal" value="在职提升"><span>在职提升</span></label>
+          <label class="choice-pill"><input type="radio" name="goal" value="就业准备"><span>就业准备</span></label>
+          <label class="choice-pill"><input type="radio" name="goal" value="兴趣了解"><span>兴趣了解</span></label>
+        </div></div>
+        <div class="field"><label>每天能拿出多少时间</label><div class="choice-row" data-group="daily_time">
+          <label class="choice-pill"><input type="radio" name="daily_time" value="30 分钟以内"><span>30 分钟以内</span></label>
+          <label class="choice-pill"><input type="radio" name="daily_time" value="30–60 分钟"><span>30–60 分钟</span></label>
+          <label class="choice-pill"><input type="radio" name="daily_time" value="1–2 小时"><span>1–2 小时</span></label>
+          <label class="choice-pill"><input type="radio" name="daily_time" value="2 小时以上"><span>2 小时以上</span></label>
+        </div></div>
+      </div>
+      <div class="form-actions">
+        <a class="btn ghost" href="/learn">先跳过</a>
+        <button class="btn primary" type="submit" id="saveBtn">保存，去测评 →</button>
+      </div>
+    </form>
+  </div>
+</div>
+<footer class="site-footer"><div class="container"><span>正心工控 · 电气自动化星海 · 学习站本地 V1</span><span>你的信息只保存在本机</span></div></footer>
+<script src="/app.js"></script>
+<script>
+(function () {
+  let session;
+  ZX.ready.then(function (s) {
+    session = s;
+    if (!ZX.requireLogin(s)) return;
+    if (s.profile) {
+      Object.keys(s.profile).forEach(function (k) {
+        const input = document.querySelector('input[name="' + k + '"][value="' + CSS.escape(String(s.profile[k])) + '"]');
+        if (input) input.checked = true;
+      });
+    }
+    const edit = ZX.query('edit') === '1';
+    if (edit) { ZX.$('#saveBtn').textContent = '保存修改'; }
+  });
+  const err = ZX.$('#err');
+  function show(msg) { err.textContent = msg; err.classList.remove('hidden'); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+  ZX.$('#profileForm').addEventListener('submit', async function (ev) {
+    ev.preventDefault(); err.classList.add('hidden');
+    const data = {};
+    ['identity', 'education', 'major', 'experience', 'goal', 'daily_time'].forEach(function (k) {
+      const el = document.querySelector('input[name="' + k + '"]:checked');
+      data[k] = el ? el.value : '';
+    });
+    const missing = Object.entries(data).filter(function (x) { return !x[1]; }).map(function (x) { return x[0]; });
+    if (missing.length) return show('还有选项没填完（' + missing.length + ' 项），请检查一下。');
+    const btn = ZX.$('#saveBtn'); btn.disabled = true; btn.textContent = '保存中…';
+    try {
+      await ZX.api('/api/profile', { method: 'POST', body: data });
+      location.href = ZX.query('edit') === '1' ? '/me' : '/assessment';
+    } catch (e) { show(e.message); btn.disabled = false; btn.textContent = '保存，去测评 →'; }
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>个人中心 · 正心工控学习站</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body data-page="me">
+<div id="site-header"></div>
+<div class="container">
+  <div class="page-head"><div><h1>个人中心</h1><p>你的账号、学习情况和测评结果都在这。</p></div><a class="btn ghost" href="/learn">去学习中心 →</a></div>
+  <div id="meArea"><div class="loading">正在读取…</div></div>
+</div>
+<footer class="site-footer"><div class="container"><span>正心工控 · 电气自动化星海 · 学习站本地 V1</span><span>本地账号系统 · 数据仅存本机</span></div></footer>
+<script src="/app.js"></script>
+<script>
+(function () {
+  const area = ZX.$('#meArea');
+  ZX.ready.then(function (s) {
+    if (!ZX.requireLogin(s)) return;
+    render(s);
+  });
+  function render(s) {
+    const u = s.user, p = s.profile || {}, a = s.assessment, st = s.stats || {};
+    const row = function (k, v) { return '<div class="me-item"><span>' + k + '</span><span>' + (v || '—') + '</span></div>'; };
+    area.innerHTML = '<div class="grid-2">' +
+      '<div class="result-section"><h2 style="font-size:20px">账号</h2>' +
+        row('称呼', ZX.escapeHtml(u.name)) + row('手机号', ZX.escapeHtml(u.identifier)) + row('身份', u.role === 'admin' ? '管理员' : '学习用户') + row('来源', ZX.escapeHtml(u.source || '—')) + row('注册时间', ZX.fmtTime(u.created_at)) +
+        (u.role === 'admin' ? '<div class="mt-12"><a class="btn ghost sm" href="/admin">进入管理后台 →</a></div>' : '') +
+      '</div>' +
+      '<div class="result-section"><h2 style="font-size:20px">学习概况</h2>' +
+        row('已看过的课件', (st.visitedBooks || 0) + ' / ' + (st.totalBooks || 51) + ' 册') + row('累计打卡', (st.checkinDays || 0) + ' 天') + row('今日打卡', st.todayChecked ? '已打卡' : '未打卡') + row('最近登录', ZX.fmtTime(u.last_login_at)) +
+        '<div class="mt-12"><a class="btn ghost sm" href="/learn">打开学习中心 →</a></div>' +
+      '</div>' +
+    '</div>' +
+    '<div class="result-section"><h2 style="font-size:20px">我的学习情况</h2>' +
+      (p.identity ? '<div class="grid-2"><div>' + row('目前身份', p.identity) + row('最高学历', p.education) + row('专业背景', p.major) + '</div><div>' + row('电气基础', p.experience) + row('学习目标', p.goal) + row('每天时间', p.daily_time) + '</div></div><div class="mt-12"><a class="btn ghost sm" href="/onboarding?edit=1">修改学习情况</a></div>' : '<div class="empty">你还没填学习情况。<a href="/onboarding">现在填一下 →</a></div>') +
+    '</div>' +
+    '<div class="result-section"><h2 style="font-size:20px">我的测评</h2>' +
+      (a && a.result ? '<p class="muted small">最近测评：' + ZX.fmtTime(a.createdAt) + '</p><div class="flex mt-12"><span class="badge gold">' + a.score + ' / ' + a.total + '</span><span class="badge">' + ZX.escapeHtml(a.levelLabel) + '</span><span class="badge">建议第 ' + a.startChapter + ' 关起步</span></div><p class="mt-12" style="color:#cdbfa8">' + ZX.escapeHtml(a.result.summary || '') + '</p><div class="action-row"><a class="btn primary sm" href="/result">查看完整结果与解析 →</a><a class="btn ghost sm" href="/assessment">重新测评</a></div>' : '<div class="empty">还没有测评结果。<a href="/assessment">花 1 分钟测一测 →</a></div>') +
+    '</div>';
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+# 本地用户数据：数据库、会话、管理员密码文件，绝不入库
+data/
+
+# 课程课件：164MB，来自 zhengxin-gongkong-ppt 仓库，不重复提交
+course/
+
+# 本地环境与临时文件
+node_modules/
+.env
+*.log
+*.pid
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

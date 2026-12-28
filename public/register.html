@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>注册 · 正心工控学习站</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body data-page="register">
+<div id="site-header"></div>
+<div class="container">
+  <div class="auth-wrap">
+    <aside class="auth-aside">
+      <h2>先认识你，<br>再给你路线。</h2>
+      <p>花 1 分钟注册，完成基础测评，就能知道：你现在适合从哪一关开始、先学哪几册。</p>
+      <ul>
+        <li>本地 V1：不接真实短信</li>
+        <li>手机号只用于本机学习记录</li>
+        <li>随时可退出、重新登录</li>
+        <li>后续云端版可迁移</li>
+      </ul>
+    </aside>
+    <main class="auth-panel">
+      <h3>创建学习账号</h3>
+      <div class="sub">填写基本信息，下一步测基础</div>
+      <div id="err" class="form-error hidden"></div>
+      <form id="registerForm" novalidate>
+        <div class="field"><label for="name">你的称呼</label><input id="name" name="name" maxlength="30" placeholder="例如：小满" required></div>
+        <div class="field"><label for="phone">手机号</label><input id="phone" name="phone" inputmode="numeric" maxlength="11" placeholder="11 位手机号" required><div class="hint">本地演示：不需要接收短信验证码。</div></div>
+        <div class="field-grid">
+          <div class="field"><label for="password">设置密码</label><input id="password" name="password" type="password" autocomplete="new-password" placeholder="至少 6 位" required></div>
+          <div class="field"><label for="password2">再输一次</label><input id="password2" name="password2" type="password" autocomplete="new-password" placeholder="重复密码" required></div>
+        </div>
+        <div class="field"><label for="source">你是从哪里看到我们的？（选填）</label><input id="source" name="source" maxlength="60" placeholder="抖音 / B站 / 公众号 / 朋友推荐"></div>
+        <button class="btn primary block" type="submit" id="submitBtn">注册，下一步做测评 →</button>
+      </form>
+      <p class="small muted mt-18">已有账号？<a href="/login">直接登录</a>　·　<a href="/">回首页</a></p>
+    </main>
+  </div>
+</div>
+<footer class="site-footer"><div class="container"><span>正心工控 · 电气自动化星海 · 学习站本地 V1</span><span>本地账号系统 · 数据仅存本机</span></div></footer>
+<script src="/app.js"></script>
+<script>
+(function () {
+  ZX.ready.then(function (s) { if (s.user) location.href = '/learn'; });
+  const sourceInput = ZX.$('#source');
+  const src = ZX.query('src'); if (src) sourceInput.value = src;
+  const err = ZX.$('#err');
+  ZX.$('#registerForm').addEventListener('submit', async function (ev) {
+    ev.preventDefault(); err.classList.add('hidden');
+    const name = ZX.$('#name').value.trim();
+    const phone = ZX.$('#phone').value.trim();
+    const password = ZX.$('#password').value;
+    const password2 = ZX.$('#password2').value;
+    const source = sourceInput.value.trim() || 'local';
+    if (!name) return show('请填写你的称呼');
+    if (!/^1\d{10}$/.test(phone)) return show('请输入正确的 11 位手机号');
+    if (password.length < 6) return show('密码至少 6 位');
+    if (password !== password2) return show('两次输入的密码不一样');
+    const btn = ZX.$('#submitBtn'); btn.disabled = true; btn.textContent = '创建中…';
+    try {
+      await ZX.api('/api/auth/register', { method: 'POST', body: { name, phone, password, source } });
+      location.href = '/onboarding';
+    } catch (e) { show(e.message); btn.disabled = false; btn.textContent = '注册，下一步做测评 →'; }
+  });
+  function show(msg) { err.textContent = msg; err.classList.remove('hidden'); }
+})();
+</script>
+</body>
+</html>
