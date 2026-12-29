@@ -7,7 +7,7 @@
 **开源仓库**：https://github.com/zaizhengman/zhengxin-learning-station  
 代码采用 MIT 许可证（见 `LICENSE`）；课程课件不重复放进本仓库，版权与获取方式见 `NOTICE.md`。
 
-**课件在线版**：https://zaizhengman.github.io/zhengxin-gongkong-ppt/ （V6.1.032，51 册 · 7 个已开放关卡）  
+**课件在线版**：https://zaizhengman.github.io/zhengxin-gongkong-ppt/ （V6.1.033，51 册 · 7 个已开放关卡）  
 **要把它部署成公网网页版**：看 [docs/网页版部署.md](docs/网页版部署.md)（Docker / Node + Caddy / 上线前检查 / 备份）。  
 配套：`Dockerfile`、`compose.yaml`、`deploy/Caddyfile`。
 
@@ -17,7 +17,7 @@
 
 ### 第一次克隆：先把课件放到 `course/`
 
-本仓库不包含约 164MB 的 V6.1.032 课件，需要单独拿（只需一次）：
+本仓库不包含约 164MB 的 V6.1.033 课件，需要单独拿（只需一次）：
 
 ```powershell
 git clone https://github.com/zaizhengman/zhengxin-gongkong-ppt.git course
@@ -76,7 +76,7 @@ $env:ZX_ADMIN_PASSWORD='换成你的密码'; node server.mjs
 - `/learn` 学习中心：7 关 51 册目录、已打开进度、最近学习、今日打卡
 - `/me` 个人中心：账号、画像、测评、学习概况
 - `/admin` 管理后台：用户列表、搜索/按等级/按跟进状态筛选、详情、跟进状态、CSV 导出
-- `/course/...` 现有 V6.1.032 网页版课件（**原文件未改**；本地服务器在返回 HTML 时注入 `tracker.js`，记录访问并显示「← 学习中心」小按钮）
+- `/course/...` 现有 V6.1.033 网页版课件（**原文件未改**；本地服务器在返回 HTML 时注入 `tracker.js`，记录访问并显示「← 学习中心」小按钮）
 
 ## 四、测评与推荐口径
 
@@ -108,7 +108,7 @@ $env:ZX_ADMIN_PASSWORD='换成你的密码'; node server.mjs
 │  ├─ catalog.mjs          扫描 course/ 生成 7 关 51 册目录
 │  └─ assessment.mjs       10 道题、评分、推荐
 ├─ public/                 本地站前端（首页/注册/测评/学习/后台/样式/脚本）
-├─ course/                 V6.1.032 静态课件整包（358 文件，约 164MB，原文件未改）
+├─ course/                 V6.1.033 静态课件整包（358 文件，约 164MB，原文件未改）
 ├─ data/learning.db        SQLite：users/profiles/assessments/progress/checkins/sessions
 ├─ scripts/
 │  ├─ smoke.mjs            54 项 API 冒烟测试

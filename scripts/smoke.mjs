@@ -84,7 +84,7 @@ ok(r.res.status === 200 && r.data.days === 1 && r.data.todayChecked === true, '�
 r = await call('POST', '/api/learn/checkin', {}, userCookie);
 ok(r.res.status === 200 && r.data.days === 1, '重复打卡不重复计数');
 
-const bookPath = '/course/第0关/第0关0.4-电学基础原理-网页版（V6.1.032）.html';
+const bookPath = '/course/第0关/第0关0.4-电学基础原理-网页版（V6.1.033）.html';
 r = await call('POST', '/api/track', { path: bookPath, title: '0.4 电学基础原理' }, userCookie);
 ok(r.res.status === 200 && r.data.ok === true, '记录课件访问');
 r = await call('GET', '/api/learn/overview', undefined, userCookie);
@@ -93,7 +93,7 @@ ok(r.data.chapters.length === 7 && r.data.chapters.reduce((n, c) => n + c.total,
 ok(r.data.suggestedStart === 4, '学习中心带出建议起点');
 ok(r.data.chapters[0].books.find((b) => b.code === '0.4').visited === true, '进度按稳定册 ID 命中 0.4');
 
-const courseUrl = encodeURI('/course/第0关/第0关0.4-电学基础原理-网页版（V6.1.032）.html');
+const courseUrl = encodeURI('/course/第0关/第0关0.4-电学基础原理-网页版（V6.1.033）.html');
 r = await call('GET', courseUrl, undefined, userCookie);
 ok(r.res.status === 200 && r.text.includes('/tracker.js'), '课件页面可打开且注入 tracker');
 ok(r.text.includes('</body>'), '课件 HTML 完整');

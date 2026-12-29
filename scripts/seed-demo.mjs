@@ -19,8 +19,8 @@ console.log('profile:', r.status);
 r = await call('POST', '/api/assessment/submit', { answers: [1, 1, 0, 1, 1, 1, -1, -1, -1, -1] });
 console.log('assessment:', r.status, r.data && (r.data.score + '/' + r.data.total), r.data && r.data.levelLabel);
 for (const path of [
-  '/course/第0关/第0关0.4-电学基础原理-网页版（V6.1.032）.html',
-  '/course/第1关/第1关1.1-常见元器件-网页版（V6.1.032）.html',
-  '/course/第2关/第2关2.4-简单逻辑编程-网页版（V6.1.032）.html',
+  '/course/第0关/第0关0.4-电学基础原理-网页版（V6.1.033）.html',
+  '/course/第1关/第1关1.1-常见元器件-网页版（V6.1.033）.html',
+  '/course/第2关/第2关2.4-简单逻辑编程-网页版（V6.1.033）.html',
 ]) console.log('track:', (await call('POST', '/api/track', { path })).status);
 console.log('checkin:', (await call('POST', '/api/learn/checkin', {})).status);
